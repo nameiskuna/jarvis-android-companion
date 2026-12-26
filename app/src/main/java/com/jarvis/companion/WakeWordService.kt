@@ -17,6 +17,7 @@ import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.KeywordSpotter
 import com.k2fsa.sherpa.onnx.KeywordSpotterConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
+import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 
 import kotlin.concurrent.thread
@@ -29,6 +30,7 @@ class WakeWordService : Service() {
         private const val NOTIFICATION_ID = 1001
 
         private const val SAMPLE_RATE = 16000
+
         private const val MODEL_DIR =
             "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01"
     }
@@ -77,20 +79,18 @@ class WakeWordService : Service() {
 
     private fun runDetection() {
 
-        var spotter: KeywordSpotter? = null
-        var stream: com.k2fsa.sherpa.onnx.OnlineStream? = null
+        var spotterForCleanup: KeywordSpotter? = null
+        var streamForCleanup: OnlineStream? = null
 
         try {
 
-            val modelPath = MODEL_DIR
-
             val modelConfig = OnlineModelConfig(
                 transducer = OnlineTransducerModelConfig(
-                    encoder = "$modelPath/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
-                    decoder = "$modelPath/decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
-                    joiner = "$modelPath/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
+                    encoder = "$MODEL_DIR/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+                    decoder = "$MODEL_DIR/decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
+                    joiner = "$MODEL_DIR/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
                 ),
-                tokens = "$modelPath/tokens.txt",
+                tokens = "$MODEL_DIR/tokens.txt",
                 numThreads = 2,
                 provider = "cpu",
                 modelType = "zipformer2"
@@ -98,27 +98,29 @@ class WakeWordService : Service() {
 
             val config = KeywordSpotterConfig(
                 featConfig = FeatureConfig(
-                    sampleRate = SAMPLE_RATE,
-                    featureDim = 80
+                    SAMPLE_RATE,
+                    80,
+                    0.0f
                 ),
                 modelConfig = modelConfig,
-                keywordsFile = "$modelPath/keywords.txt",
+                keywordsFile = "$MODEL_DIR/keywords.txt",
                 keywordsScore = 3.0f,
                 keywordsThreshold = 0.1f
             )
 
-            spotter = KeywordSpotter(
-                assetManager = assets,
-                config = config
-            )
+            // Positional arguments for library compatibility
+            val spotter = KeywordSpotter(assets, config)
+            spotterForCleanup = spotter
 
-            stream = spotter.createStream()
+            val stream = spotter.createStream()
+            streamForCleanup = stream
 
             Log.i(TAG, "Sherpa model loaded successfully")
 
             if (
-                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
-                != PackageManager.PERMISSION_GRANTED
+                checkSelfPermission(
+                    android.Manifest.permission.RECORD_AUDIO
+                ) != PackageManager.PERMISSION_GRANTED
             ) {
                 Log.e(TAG, "Microphone permission not granted")
                 stopSelf()
@@ -155,7 +157,7 @@ class WakeWordService : Service() {
 
             recorder.startRecording()
 
-            Log.i(TAG, "JARVIS wake-word detection started")
+            Log.i(TAG, "JARVIS wake detection started")
 
             val buffer = ShortArray(1600)
 
@@ -209,7 +211,10 @@ class WakeWordService : Service() {
 
             try {
                 audioRecord?.let {
-                    if (it.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                    if (
+                        it.recordingState ==
+                        AudioRecord.RECORDSTATE_RECORDING
+                    ) {
                         it.stop()
                     }
                     it.release()
@@ -221,8 +226,8 @@ class WakeWordService : Service() {
             audioRecord = null
 
             try {
-                stream?.release()
-                spotter?.release()
+                streamForCleanup?.release()
+                spotterForCleanup?.release()
             } catch (e: Exception) {
                 Log.e(TAG, "Sherpa cleanup error", e)
             }
