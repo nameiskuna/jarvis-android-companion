@@ -1,33 +1,42 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"><!-- Internet access -->
-<uses-permission android:name="android.permission.INTERNET" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-<!-- Microphone access -->
-<uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Internet -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
-<!-- Background service permissions -->
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Microphone -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-<!-- Notifications -->
-<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Foreground service -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
-<application
-    android:allowBackup="true"
-    android:label="JARVIS Companion"
-    android:usesCleartextTraffic="true"
-    android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <!-- Notifications -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <activity
-        android:name=".MainActivity"
-        android:exported="true">
+    <application
+        android:allowBackup="true"
+        android:label="JARVIS Companion"
+        android:usesCleartextTraffic="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-        <intent-filter>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent-filter>
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
 
-    </activity>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
 
-</application>
+        </activity>
+
+        <!-- Offline Wake Word Service -->
+        <service
+            android:name=".WakeWordService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+    </application>
 
 </manifest>
